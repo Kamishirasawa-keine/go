@@ -47,6 +47,32 @@ TEXT ·blockOcteon(SB), NOSPLIT|NOFRAME, $0-24
 	LOAD_STATE(1)
 	LOAD_STATE(2)
 	LOAD_STATE(3)
+	AND $7, R2, R10
+	BNE R10, loop
+aligned:
+	// Aligned SHA input avoids the two unaligned loads per message word.
+	MOVV 0(R2), R8
+	DMTC2(8, HSH_DATA+0)
+	MOVV 8(R2), R8
+	DMTC2(8, HSH_DATA+1)
+	MOVV 16(R2), R8
+	DMTC2(8, HSH_DATA+2)
+	MOVV 24(R2), R8
+	DMTC2(8, HSH_DATA+3)
+	MOVV 32(R2), R8
+	DMTC2(8, HSH_DATA+4)
+	MOVV 40(R2), R8
+	DMTC2(8, HSH_DATA+5)
+	MOVV 48(R2), R8
+	DMTC2(8, HSH_DATA+6)
+	MOVV 56(R2), R8
+	// Synchronize with the previous compression before triggering this one.
+	DMFC2(0, HSH_STATE_WIDE)
+	DMTC2(8, HSH_SHA256)
+	ADDVU $64, R2
+	ADDVU $-1, R3
+	BNE R3, aligned
+	JMP finish
 loop:
 	LOAD_DATA(0)
 	LOAD_DATA(1)
@@ -63,6 +89,7 @@ loop:
 	ADDVU $64, R2
 	ADDVU $-1, R3
 	BNE R3, loop
+finish:
 	SAVE_STATE(0)
 	SAVE_STATE(1)
 	SAVE_STATE(2)
